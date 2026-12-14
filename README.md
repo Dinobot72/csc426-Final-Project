@@ -20,3 +20,18 @@ Traditional signature-based Intrusion Detection Systems struggle to detect novel
     ├── model_comparison.csv
     ├── security_validation.csv
     └── model_comparison.png
+
+## 3. Run the offline evaluator
+
+Run these commands from the `csc426-Final-Project` directory. A virtual environment avoids installing packages into the operating system's managed Python environment. The included `random_forest.joblib` was saved with scikit-learn 1.9.1, so install that version when using this model.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt "scikit-learn==1.9.1"
+python offline_eval.py --model models/random_forest.joblib --input sample_data/sample_traffic.csv
+```
+
+The evaluator saves detected flows to `results/alerts_log.csv` by default. Set `--output path/to/file.csv` to choose another location. To use the environment again later, activate it with `source .venv/bin/activate` before running the evaluator.
+
+If virtual environment creation fails because `venv` or `ensurepip` is missing, install your system's `python3-venv` package and retry. If pip cannot install scikit-learn 1.9.1 for your Python version, use a supported Python version for this environment or retrain the model with the scikit-learn version you install. Serialized scikit-learn models may fail to load with a different version.
