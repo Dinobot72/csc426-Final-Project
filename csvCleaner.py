@@ -1,34 +1,52 @@
-import pandas as pd
-import numpy as np
+import glob
 import os
+import numpy as np
+import pandas as pd
 
-# 1. Define your input and output paths
-input_path = "MachineLearningCSV/MachineLearningCVE/Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv"
-output_dir = "CleanedCSV"
-output_path = os.path.join(output_dir, "Cleaned_Friday-WorkingHours-Afternoon-DDos.csv")
+INPUT_DIR = "MachineLearningCSV/MachineLearningCVE"
+OUTPUT_DIR = "CleanedCSV"
+COMBINED_OUTPUT = os.path.join(OUTPUT_DIR, "Cleaned_CICIDS2017_Combined.csv")
 
-# 2. Load the original dataset (reads into memory, original file remains untouched)
-df = pd.read_csv(input_path)
+# Optional: cap rows per file if RAM is tight (set to None to keep all rows)
+MAX_ROWS_PER_FILE = 100_000
 
-# 3. Clean column names (strip whitespace)
-df.columns = df.columns.str.strip()
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+csv_files = sorted(glob.glob(os.path.join(INPUT_DIR, "*.csv")))
 
-# 4. Handle Missing and Infinite values
-# Replace infinities with NaN, then drop all NaNs
-df.replace([np.inf, -np.inf], np.nan, inplace=True)
-df.dropna(inplace=True)
+if not csv_files:
+    raise FileNotFoundError(f"No CSV files found in {INPUT_DIR}")
 
-# 5. Encode the Label (Binary Classification)
-# 0 = BENIGN (Normal), 1 = DDoS (Malicious)
-df['Label'] = df['Label'].apply(lambda x: 0 if x == 'BENIGN' else 1)
+cleaned_frames = []
 
-# 6. Ensure the target directory exists
-# exist_ok=True prevents the script from crashing if the folder is already there
-os.makedirs(output_dir, exist_ok=True)
+for path in csv_files:
+    filename = os.path.basename(path)
+    print(f"Cleaning {filename}...")
 
-# 7. Save the cleaned dataset to the new location
-# index=False prevents pandas from writing row numbers as an extra column
-df.to_csv(output_path, index=False)
+    # encoding_errors="replace" avoids crashes on non-UTF8 dashes in Web Attack labels
+    df = pd.read_csv(path, encoding="utf-8", encoding_errors="replace", low_memory=False)
+    df.columns = df.columns.str.strip()
 
-print(f"Original file at '{input_path}' was not modified.")
-print(f"Cleaned dataset saved successfully to: {output_path}")
+    # Replace infinities and drop missing values
+    df.replace([np.inf, -np.inf], np.nan, inplace=True)
+    df.dropna(inplace=True)
+
+    # Preserve specific attack type for Security Validation, then create binary Label
+    df["Attack_Type"] = df["Label"].astype(str).str.strip()
+    df["Label"] = (df["Attack_Type"] != "BENIGN").astype(int)
+
+    # Save individual cleaned file
+    out_path = os.path.join(OUTPUT_DIR, f"Cleaned_{filename}")
+    df.to_csv(out_path, index=False)
+
+    # Optionally downsample large files for the combined multi-attack dataset
+    if MAX_ROWS_PER_FILE and len(df) > MAX_ROWS_PER_FILE:
+        df = df.sample(n=MAX_ROWS_PER_FILE, random_state=42)
+
+    cleaned_frames.append(df)
+
+combined_df = pd.concat(cleaned_frames, ignore_index=True)
+combined_df.to_csv(COMBINED_OUTPUT, index=False)
+
+print(f"\nSaved combined dataset ({len(combined_df):,} rows) to: {COMBINED_OUTPUT}")
+print("\nAttack types included:")
+print(combined_df["Attack_Type"].value_counts())
