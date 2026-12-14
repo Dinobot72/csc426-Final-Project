@@ -13,7 +13,7 @@ from sklearn.metrics import (
 )
 
 # 1. Load the cleaned dataset
-DATA_PATH = "CleanedCSV/Cleaned_Friday-WorkingHours-Afternoon-DDos.csv"
+DATA_PATH = "CleanedCSV/Cleaned_Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv"
 MODEL_DIR = "models"
 MODEL_PATH = os.path.join(MODEL_DIR, "rf_baseline.joblib")
 
@@ -21,7 +21,7 @@ print(f"Loading dataset from {DATA_PATH}...")
 df = pd.read_csv(DATA_PATH)
 
 # 2. Separate features (X) and target (y)
-X = df.drop(columns=["Label"])
+X = df.drop(columns=["Label", "Attack_Type"], errors="ignore")
 y = df["Label"]
 
 print(f"Dataset shape: {X.shape}")
